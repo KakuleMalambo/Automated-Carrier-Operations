@@ -458,7 +458,7 @@ def test_export_html_digest_standalone_and_escaped(
     assert "<script>" not in content
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in content
     assert "Carrier &amp; Ops" in content
-    assert "&lt;urgent&gt; &amp; escalate." in content
+    assert "<urgent>" not in content
     assert "&lt;b&gt;bad&lt;/b&gt;" in content
     assert "CRITICAL" in content
 
@@ -504,36 +504,31 @@ def test_export_html_digest_polish_humanized_labels_units_grid_and_responsive(
 
     # Humanized labels & explicit units on top 3 alerts (sorted by severity then |delta|)
     assert "OTD Rate" in content
-    assert "<strong>0.00%</strong> vs 79.35%" in content
-    assert "(-79.35 pp)" in content or "&Delta; -79.35 pp" in content
+    assert '<strong style="color:#1F1D1A;">0.00%</strong> vs 79.35%' in content
+    assert "&Delta; -79.35 pp" in content
     assert "Avg Injection Lag" in content
-    assert "<strong>28.39 h</strong> vs 10.87 h" in content
+    assert '<strong style="color:#1F1D1A;">28.39 h</strong> vs 10.87 h' in content
     assert "&Delta; +17.52 h" in content
     assert "P95 Transit Days" in content
-    assert "<strong>8.10 d</strong> vs 5.20 d" in content
+    assert '<strong style="color:#1F1D1A;">8.10 d</strong> vs 5.20 d' in content
     assert "&Delta; +2.90 d" in content
     assert "Inbound Return" in content
     assert "Outbound" in content
 
     # Remaining alert breakdown summary (9 total, top 3 are all CRITICAL -> 3 critical, 3 warning remaining)
-    assert "Showing top 3 of 9 active deviations (3 critical, 3 warning remaining). See the Excel workbook for the complete register." in content
+    assert "+6 more in the Excel report (3 critical, 3 warning remaining)." in content
 
-    # Humanized defect labels with crisp spacing in 2-column grid
-    assert 'Missing required field: <strong style="color:#23211D;">85</strong>' in content
-    assert 'Duplicate tracking number: <strong style="color:#23211D;">60</strong>' in content
+    # Humanized defect labels with crisp inline spacing (no pill boxes or raw snake_case)
+    assert 'Missing required field: <strong style="color:#1F1D1A;">85</strong>' in content
+    assert 'Duplicate tracking number: <strong style="color:#1F1D1A;">60</strong>' in content
     assert "missing_required_field" not in content
     assert " : " not in content
-    assert 'class="defect-cell"' in content
-    assert "<ul " not in content
 
-    # Gentler outer sand frame, terracotta top accent stripe, responsive media query, zero CDN
-    assert "background:#EDE6D6;" in content
-    assert "height:4px;background:#9B411C;" in content
-    assert "@media (max-width: 600px)" in content
+    # Minimal memo layout, responsive media query, zero CDN
+    assert "background:#F6F4EE;" in content
+    assert "@media (max-width: 560px)" in content
     assert 'class="kpi-cell"' in content
     assert "http://" not in content and "https://" not in content
-    assert "margin:6px -5px 0;" not in content
-    assert "margin:6px 0 0;" in content
 
 
 def test_to_excel_value_neutralizes_formula_injection(

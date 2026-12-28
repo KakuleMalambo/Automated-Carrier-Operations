@@ -1269,13 +1269,12 @@ def export_html_digest(
     scorecard: Any,
     alerts_df: pd.DataFrame,
 ) -> Path:
-    """Export a clean, standalone, email-friendly HTML digest with inline CSS."""
+    """Export a minimal, human-readable HTML weekly ops memo with inline CSS."""
     path = Path(output_path)
     path.parent.mkdir(parents=True, exist_ok=True)
 
     sc = _scorecard_to_dict(scorecard)
     latest_week = html.escape(_to_date_str(summary.get("latest_week")), quote=True)
-    prev_week = html.escape(_to_date_str(summary.get("previous_week")), quote=True)
     sorted_alerts = _sort_alerts(alerts_df)
     top_alerts = sorted_alerts.head(3)
 
@@ -1291,57 +1290,38 @@ def export_html_digest(
         num = _safe_float(val)
         txt = html.escape(_fmt_delta(val, 2, unit), quote=True)
         if num is None or abs(num) < 1e-9:
-            return f'<span style="color:#6E685C;">{txt}</span>'
+            return f'<span style="color:#78736A;">{txt}</span>'
         good = num > 0 if higher_is_better else num < 0
-        color = "#2F4529" if good else "#9B411C"
-        return f'<span style="color:{color};font-weight:bold;">{txt}</span>'
+        color = "#2F5D3A" if good else "#9B411C"
+        return f'<span style="color:{color};">{txt}</span>'
 
-    def _kpi_card(label: str, value: str, sub: str) -> str:
+    def _stat(label: str, value: str, sub: str) -> str:
         return (
-            '<td class="kpi-cell" style="width:25%;padding:6px;vertical-align:top;box-sizing:border-box;">'
-            '<div style="background:#F1ECE0;border:1px solid #DFD7C4;border-radius:12px;'
-            'padding:14px 12px;text-align:center;">'
-            f'<div style="font-size:10px;color:#6E685C;text-transform:uppercase;'
-            f'letter-spacing:0.9px;margin-bottom:4px;">{html.escape(label, quote=True)}</div>'
-            f'<div style="font-family:Georgia,serif;font-size:22px;font-weight:bold;color:#23211D;">{html.escape(value, quote=True)}</div>'
-            f'<div style="font-size:11px;margin-top:4px;">{sub}</div>'
-            "</div></td>"
+            '<td class="kpi-cell" style="width:25%;padding:0 12px 0 0;vertical-align:top;">'
+            f'<div style="font-size:11px;color:#78736A;margin-bottom:4px;">{html.escape(label, quote=True)}</div>'
+            f'<div style="font-size:24px;font-weight:600;color:#1F1D1A;letter-spacing:-0.3px;line-height:1.15;">{html.escape(value, quote=True)}</div>'
+            f'<div style="font-size:12px;margin-top:3px;color:#78736A;">{sub}</div>'
+            "</td>"
         )
 
-    cards_row_1 = "".join([
-        _kpi_card("Shipments", _fmt_int(summary.get("total_shipments")), '<span style="color:#6E685C;">Reporting week</span>'),
-        _kpi_card("OTD Rate", _fmt_num(summary.get("otd_rate_pct"), 1, "%"), _delta_span(summary.get("otd_delta_pp"), " pp", True)),
-        _kpi_card("Avg Transit", _fmt_num(summary.get("avg_transit_days"), 2, " d"), _delta_span(summary.get("transit_delta_days"), " d", False)),
-        _kpi_card("Avg Inj. Lag", _fmt_num(summary.get("avg_injection_lag_hours"), 2, " h"), _delta_span(summary.get("lag_delta_hours"), " h", False)),
-    ])
-    cards_row_2 = "".join([
-        _kpi_card("First-Attempt", _fmt_num(summary.get("first_attempt_success_pct"), 1, "%"), '<span style="color:#6E685C;">Delivered 1st try</span>'),
-        _kpi_card("P95 Transit", _fmt_num(summary.get("p95_transit_days"), 2, " d"), '<span style="color:#6E685C;">Tail latency</span>'),
-        _kpi_card("Lost Claims", _fmt_int(summary.get("lost_claim_count")), '<span style="color:#6E685C;">Open claims</span>'),
-        _kpi_card(
-            "Active Alerts",
+    stats_row = "".join([
+        _stat("Shipments", _fmt_int(summary.get("total_shipments")), "This week"),
+        _stat("OTD Rate", _fmt_num(summary.get("otd_rate_pct"), 1, "%"), _delta_span(summary.get("otd_delta_pp"), " pp", True)),
+        _stat("Avg Transit", _fmt_num(summary.get("avg_transit_days"), 2, " d"), _delta_span(summary.get("transit_delta_days"), " d", False)),
+        _stat(
+            "Alerts",
             f"{active_count:,}",
-            f'<span style="color:{"#9B411C" if critical_count > 0 else "#2F4529"};font-weight:bold;">{critical_count:,} critical</span>',
+            f'<span style="color:{"#9B411C" if critical_count > 0 else "#2F5D3A"};">{critical_count:,} critical</span>',
         ),
     ])
 
     if top_alerts.empty:
-        alerts_html = (
-            '<div style="background:#E8EFE5;border:1px solid #B7C9AF;color:#2F4529;'
-            'padding:12px 16px;border-radius:10px;font-weight:bold;">'
-            "No active deviations detected for this reporting week."
-            "</div>"
-        )
+        alerts_html = '<p style="margin:0;font-size:14px;color:#2F5D3A;">No active deviations this week.</p>'
     else:
-        alert_items: list[str] = []
-        for row in top_alerts.to_dict(orient="records"):
+        rows: list[str] = []
+        for idx, row in enumerate(top_alerts.to_dict(orient="records")):
             sev = str(row.get("severity", "INFO")).upper().strip()
-            if sev == "CRITICAL":
-                badge_bg, badge_fg, border_c = "F8E4DB", "9B411C", "#E2B5A2"
-            elif sev == "WARNING":
-                badge_bg, badge_fg, border_c = "FBF0DC", "A8611B", "#E8CC9E"
-            else:
-                badge_bg, badge_fg, border_c = "E8EFE5", "2F4529", "#B7C9AF"
+            sev_color = "#9B411C" if sev == "CRITICAL" else ("#9A5B13" if sev == "WARNING" else "#2F5D3A")
 
             metric_label, val_unit, delta_unit = _humanize_metric(row.get("metric_name", "N/A"))
             carrier = html.escape(str(row.get("carrier_code", "N/A")), quote=True)
@@ -1352,25 +1332,24 @@ def export_html_digest(
             baseline = html.escape(_fmt_metric_val(row.get("baseline_mean"), val_unit), quote=True)
             delta = html.escape(_fmt_delta(row.get("delta_value"), 2, delta_unit), quote=True)
             owner = html.escape(str(row.get("owner_category", "Unassigned")), quote=True)
-            action = html.escape(str(row.get("recommended_action", "Review carrier performance.")), quote=True)
             sev_esc = html.escape(sev, quote=True)
+            border_top = "border-top:1px solid #ECE8DF;" if idx > 0 else ""
 
-            alert_items.append(
-                f'<div style="background:#FFFDF8;border:1px solid {border_c};border-left:5px solid #{badge_fg};'
-                'border-radius:10px;padding:12px 15px;margin-bottom:10px;">'
-                '<div style="margin-bottom:6px;">'
-                f'<span style="display:inline-block;background:#{badge_bg};color:#{badge_fg};'
-                f'font-size:10px;font-weight:bold;letter-spacing:0.6px;padding:2px 9px;border-radius:999px;margin-right:8px;">{sev_esc}</span>'
-                f'<strong style="font-family:Georgia,serif;color:#23211D;font-size:15px;">{carrier} &middot; {lane}</strong>'
-                f' <span style="color:#6E685C;font-size:12px;">({direction})</span>'
+            rows.append(
+                f'<tr><td style="padding:13px 0;{border_top}">'
+                '<table role="presentation" style="width:100%;border-collapse:collapse;"><tr>'
+                f'<td style="font-size:14px;color:#1F1D1A;"><strong>{carrier} &middot; {lane}</strong>'
+                f'<span style="color:#78736A;font-size:13px;"> &nbsp;{direction}</span></td>'
+                f'<td style="text-align:right;font-size:11px;font-weight:600;letter-spacing:0.4px;color:{sev_color};white-space:nowrap;">{sev_esc}</td>'
+                "</tr></table>"
+                f'<div style="font-size:13px;color:#57524A;margin-top:4px;">'
+                f'{metric}: <strong style="color:#1F1D1A;">{current}</strong> vs {baseline} (&Delta; {delta})'
+                f' &nbsp;&middot;&nbsp; {owner}'
                 "</div>"
-                f'<div style="font-size:13px;color:#34302A;margin-bottom:4px;">'
-                f'<strong>{metric}:</strong> <strong>{current}</strong> vs {baseline} '
-                f'(&Delta; {delta}) &nbsp;|&nbsp; '
-                f'<strong>Owner:</strong> {owner}</div>'
-                f'<div style="font-size:12px;color:#5C564B;"><strong>Recommended Action:</strong> {action}</div>'
-                "</div>"
+                "</td></tr>"
             )
+
+        footer_note = ""
         if len(sorted_alerts) > 3:
             remaining_df = sorted_alerts.iloc[3:]
             rem_parts: list[str] = []
@@ -1378,54 +1357,36 @@ def export_html_digest(
                 rem_sevs = remaining_df["severity"].astype(str).str.upper().str.strip()
                 rem_crit = int((rem_sevs == "CRITICAL").sum())
                 rem_warn = int((rem_sevs == "WARNING").sum())
-                rem_info = int((rem_sevs == "INFO").sum())
-                rem_other = len(remaining_df) - rem_crit - rem_warn - rem_info
                 if rem_crit > 0:
                     rem_parts.append(f"{rem_crit} critical")
                 if rem_warn > 0:
                     rem_parts.append(f"{rem_warn} warning")
-                if rem_info > 0:
-                    rem_parts.append(f"{rem_info} info")
-                if rem_other > 0:
-                    rem_parts.append(f"{rem_other} other")
-            rem_breakdown = f" ({', '.join(rem_parts)} remaining)" if rem_parts else ""
-            alert_items.append(
-                f'<p style="font-size:12px;color:#6E685C;font-style:italic;margin:6px 0 0;">'
-                f"Showing top 3 of {len(sorted_alerts)} active deviations{rem_breakdown}. "
-                "See the Excel workbook for the complete register.</p>"
+            rem_text = f" ({', '.join(rem_parts)} remaining)" if rem_parts else ""
+            footer_note = (
+                f'<p style="font-size:12px;color:#78736A;margin:10px 0 0;">'
+                f"+{len(sorted_alerts) - 3} more in the Excel report{rem_text}.</p>"
             )
-        alerts_html = "".join(alert_items)
+
+        alerts_html = (
+            '<table role="presentation" style="width:100%;border-collapse:collapse;">'
+            f"{''.join(rows)}"
+            "</table>"
+            f"{footer_note}"
+        )
 
     top_defects = sorted(sc["defect_breakdown"].items(), key=lambda x: (-x[1], x[0]))[:5]
     if not top_defects:
-        defects_html = (
-            '<div style="background:#E8EFE5;border:1px solid #B7C9AF;color:#2F4529;'
-            'padding:8px 12px;border-radius:8px;font-size:12px;">'
-            "No data quality defects detected."
-            "</div>"
-        )
+        defects_html = '<div style="font-size:13px;color:#2F5D3A;margin-top:6px;">No defects detected.</div>'
     else:
-        defect_rows: list[str] = []
-        for idx in range(0, len(top_defects), 2):
-            row_cells: list[str] = []
-            for reason, count in top_defects[idx : idx + 2]:
-                label_esc = html.escape(_humanize_defect(reason), quote=True)
-                row_cells.append(
-                    '<td class="defect-cell" style="width:50%;padding:4px 5px;vertical-align:top;box-sizing:border-box;">'
-                    '<div style="background:#F1ECE0;border:1px solid #DFD7C4;border-radius:8px;'
-                    'padding:7px 11px;font-size:12px;color:#34302A;">'
-                    f'{label_esc}: <strong style="color:#23211D;">{count:,}</strong>'
-                    "</div></td>"
-                )
-            if len(row_cells) == 1:
-                row_cells.append(
-                    '<td class="defect-cell" style="width:50%;padding:4px 5px;box-sizing:border-box;"></td>'
-                )
-            defect_rows.append(f"<tr>{''.join(row_cells)}</tr>")
+        defect_items = [
+            f"{html.escape(_humanize_defect(reason), quote=True)}: "
+            f'<strong style="color:#1F1D1A;">{count:,}</strong>'
+            for reason, count in top_defects
+        ]
         defects_html = (
-            '<table role="presentation" style="width:100%;border-collapse:collapse;margin:6px 0 0;">'
-            f"{''.join(defect_rows)}"
-            "</table>"
+            '<div style="font-size:13px;color:#57524A;margin-top:6px;line-height:1.6;">'
+            f"{' &nbsp;&middot;&nbsp; '.join(defect_items)}"
+            "</div>"
         )
 
     doc = f"""<!DOCTYPE html>
@@ -1433,70 +1394,50 @@ def export_html_digest(
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Weekly Carrier Operations Digest &mdash; {latest_week}</title>
+  <title>Carrier Ops Weekly &mdash; {latest_week}</title>
   <style>
-    @media (max-width: 600px) {{
+    @media (max-width: 560px) {{
       body {{ padding: 12px !important; }}
-      .card-pad {{ padding: 16px !important; }}
-      .kpi-row {{ font-size: 0 !important; }}
-      .kpi-cell {{ display: inline-block !important; width: 50% !important; box-sizing: border-box !important; }}
-      .defect-cell {{ display: block !important; width: 100% !important; box-sizing: border-box !important; }}
-      .dq-table {{ font-size: 11px !important; }}
-      .dq-table th, .dq-table td {{ padding: 6px 5px !important; }}
+      .sheet {{ padding: 24px 20px !important; }}
+      .kpi-cell {{ display: inline-block !important; width: 46% !important; padding-bottom: 14px !important; }}
     }}
   </style>
 </head>
-<body style="margin:0;padding:24px;background:#EDE6D6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;color:#23211D;">
-  <table role="presentation" style="width:100%;max-width:780px;margin:0 auto;border-collapse:collapse;background:#FAF7F0;border:1px solid #DFD7C4;border-radius:18px;overflow:hidden;">
+<body style="margin:0;padding:32px 16px;background:#F6F4EE;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;color:#1F1D1A;">
+  <table role="presentation" class="sheet" style="width:100%;max-width:640px;margin:0 auto;border-collapse:collapse;background:#FFFFFF;border:1px solid #E6E1D6;border-radius:8px;">
     <tr>
-      <td style="height:4px;background:#9B411C;font-size:0;line-height:0;">&nbsp;</td>
-    </tr>
-    <tr>
-      <td class="card-pad" style="background:#2F4529;padding:24px 28px;color:#FAF6EE;">
-        <div style="font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:#B8C7AF;margin-bottom:6px;">CARRIER OPS &middot; WEEKLY BRIEF</div>
-        <div style="font-family:Georgia,serif;font-size:24px;font-weight:normal;margin-bottom:6px;">Carrier Operations <em>KPI &amp; Deviation Digest</em></div>
-        <div style="font-size:12px;color:#D7DFD1;">Reporting Week: <strong>{latest_week}</strong> &nbsp;|&nbsp; Prior Week: {prev_week} &nbsp;|&nbsp; Active Alerts: {active_count} ({critical_count} Critical)</div>
-      </td>
-    </tr>
-    <tr>
-      <td class="card-pad" style="padding:22px 28px;">
-        <h2 style="font-family:Georgia,serif;font-size:17px;font-weight:normal;color:#23211D;border-bottom:1px solid #DFD7C4;padding-bottom:6px;margin:0 0 12px;">Executive KPI Snapshot</h2>
-        <table role="presentation" style="width:100%;border-collapse:collapse;margin-bottom:18px;">
-          <tr class="kpi-row">{cards_row_1}</tr>
-          <tr class="kpi-row">{cards_row_2}</tr>
+      <td style="padding:32px 36px 28px;">
+        <table role="presentation" style="width:100%;border-collapse:collapse;border-bottom:1px solid #E6E1D6;">
+          <tr>
+            <td style="padding-bottom:14px;font-size:18px;font-weight:600;color:#1F1D1A;">Carrier Ops Weekly</td>
+            <td style="padding-bottom:14px;text-align:right;font-size:13px;color:#78736A;white-space:nowrap;">Week of {latest_week}</td>
+          </tr>
         </table>
 
-        <h2 style="font-family:Georgia,serif;font-size:17px;font-weight:normal;color:#23211D;border-bottom:1px solid #DFD7C4;padding-bottom:6px;margin:18px 0 12px;">Top 3 Deviations Requiring Immediate Follow-Up</h2>
+        <table role="presentation" style="width:100%;border-collapse:collapse;margin:24px 0 28px;">
+          <tr>{stats_row}</tr>
+        </table>
+
+        <div style="font-size:11px;font-weight:600;letter-spacing:0.6px;text-transform:uppercase;color:#78736A;padding-bottom:8px;border-bottom:1px solid #E6E1D6;">
+          Top Deviations
+        </div>
         {alerts_html}
 
-        <h2 style="font-family:Georgia,serif;font-size:17px;font-weight:normal;color:#23211D;border-bottom:1px solid #DFD7C4;padding-bottom:6px;margin:20px 0 12px;">Data Quality Scorecard</h2>
-        <table role="presentation" class="dq-table" style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:12px;">
-          <tr style="background:#2F4529;color:#FAF6EE;">
-            <th style="padding:8px 10px;text-align:left;border:1px solid #DFD7C4;">Total Raw</th>
-            <th style="padding:8px 10px;text-align:left;border:1px solid #DFD7C4;">Clean</th>
-            <th style="padding:8px 10px;text-align:left;border:1px solid #DFD7C4;">Quarantined</th>
-            <th style="padding:8px 10px;text-align:left;border:1px solid #DFD7C4;">Completeness</th>
-            <th style="padding:8px 10px;text-align:left;border:1px solid #DFD7C4;">Validity</th>
-            <th style="padding:8px 10px;text-align:left;border:1px solid #DFD7C4;">Uniqueness</th>
-          </tr>
-          <tr style="background:#FFFDF8;">
-            <td style="padding:8px 10px;border:1px solid #DFD7C4;">{sc['total_rows']:,}</td>
-            <td style="padding:8px 10px;border:1px solid #DFD7C4;">{sc['clean_row_count']:,}</td>
-            <td style="padding:8px 10px;border:1px solid #DFD7C4;">{sc['quarantined_row_count']:,}</td>
-            <td style="padding:8px 10px;border:1px solid #DFD7C4;">{sc['completeness_pct']:.2f}%</td>
-            <td style="padding:8px 10px;border:1px solid #DFD7C4;">{sc['validity_pct']:.2f}%</td>
-            <td style="padding:8px 10px;border:1px solid #DFD7C4;">{sc['uniqueness_pct']:.2f}%</td>
-          </tr>
-        </table>
-        <div style="font-size:13px;">
-          <strong>Top Defect Types:</strong>
-          {defects_html}
+        <div style="font-size:11px;font-weight:600;letter-spacing:0.6px;text-transform:uppercase;color:#78736A;padding-bottom:8px;margin-top:28px;border-bottom:1px solid #E6E1D6;">
+          Data Quality
         </div>
-      </td>
-    </tr>
-    <tr>
-      <td class="card-pad" style="background:#F1ECE0;padding:13px 28px;font-size:11px;color:#6E685C;border-top:1px solid #DFD7C4;">
-        Generated automatically by Carrier Operations KPI &amp; Deviation Monitor.
+        <div style="font-size:13px;color:#1F1D1A;margin-top:12px;">
+          <strong>{sc['clean_row_count']:,}</strong> clean &nbsp;&middot;&nbsp;
+          <strong>{sc['quarantined_row_count']:,}</strong> quarantined
+          <span style="color:#78736A;">
+            &nbsp;({sc['completeness_pct']:.1f}% complete, {sc['validity_pct']:.1f}% valid, {sc['uniqueness_pct']:.1f}% unique)
+          </span>
+        </div>
+        {defects_html}
+
+        <div style="margin-top:28px;padding-top:14px;border-top:1px solid #ECE8DF;font-size:12px;color:#938D82;">
+          Carrier Ops Monitor
+        </div>
       </td>
     </tr>
   </table>
