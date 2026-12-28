@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Generated data & databases
+data/raw/*.csv
+data/raw/*.parquet
+data/raw/*.duckdb
+data/raw/*.duckdb.wal
+*.duckdb
+*.duckdb.wal
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+
+# Generated reports (ignore temp excel locks)
+reports/~$*.xlsx
+
+# Local planning spec & visual design reference (not part of public repo)
+Project_3_Carrier_Ops_KPI_Deviation_Monitor.md
+Central de organização pessoal*.jpg
