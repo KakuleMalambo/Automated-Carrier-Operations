@@ -11,6 +11,9 @@ It ingests multi-carrier European parcel shipment events, validates and quaranti
 ### Streamlit Ops Explorer (`src/dashboard.py`)
 ![CarrierOps Monitor Streamlit Dashboard](docs/screenshots/dashboard_overview.png)
 
+### Analytics & Weekly Trends
+![Analytics and Weekly Trends](docs/screenshots/dashboard_analytics.png)
+
 ### Weekly HTML Executive Digest (`reports/weekly_ops_digest.html`)
 ![Weekly Carrier Operations HTML Digest](docs/screenshots/weekly_ops_digest.png)
 
